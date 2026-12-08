@@ -1,12 +1,18 @@
 package com.sympsel.symcats.model.response
 
+import com.sympsel.symcats.model.enums.AdoptionApplicationStatus
+import com.sympsel.symcats.model.enums.HousingType
+
+/**
+ * 领养申请
+ */
 data class AdoptionApplication(
     val id: String,
     val pet: PetBrief,
     val applicant: UserBrief,
     val contactPhone: String,
     val occupation: String? = null,
-    val housingType: String,
+    val housingType: HousingType,
     val familyAgreed: Boolean,
     val hasPetExperience: Boolean,
     val currentPetDescription: String? = null,
@@ -14,7 +20,7 @@ data class AdoptionApplication(
     val emergencyPlan: String,
     val acceptHomeVisit: Boolean,
     val acceptFollowUp: Boolean,
-    val status: String,
+    val status: AdoptionApplicationStatus,
     val reviewRemark: String? = null,
     val reviewer: UserBrief? = null,
     val reviewedAt: String? = null,

@@ -1,10 +1,16 @@
 package com.sympsel.symcats.model.response
 
+/**
+ * 宠物类别简要信息
+ */
 data class PetCategoryBrief(
     val id: String,
     val name: String
 )
 
+/**
+ * 宠物类别详细信息
+ */
 data class PetCategory(
     val id: String,
     val name: String,

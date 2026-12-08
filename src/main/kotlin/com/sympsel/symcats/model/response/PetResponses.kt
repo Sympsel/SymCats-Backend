@@ -1,5 +1,9 @@
 package com.sympsel.symcats.model.response
 
+import com.sympsel.symcats.model.enums.Gender
+import com.sympsel.symcats.model.enums.PetHealthStatus
+import com.sympsel.symcats.model.enums.PetStatus
+
 data class PetBrief(
     val id: String,
     val name: String,
@@ -11,18 +15,18 @@ data class Pet(
     val name: String,
     val category: PetCategoryBrief,
     val breed: String? = null,
-    val gender: String = "UNKNOWN",
+    val gender: Gender = Gender.UNKNOWN,
     val ageMonths: Int = 0,
     val weightKg: Double? = null,
     val color: String? = null,
-    val healthStatus: String = "HEALTHY",
+    val healthStatus: PetHealthStatus = PetHealthStatus.HEALTHY,
     val vaccinated: Boolean = false,
     val sterilized: Boolean = false,
     val description: String? = null,
     val adoptionRequirements: String? = null,
     val coverUrl: String? = null,
     val imageUrls: List<String> = emptyList(),
-    val status: String = "DRAFT",
+    val status: PetStatus = PetStatus.DRAFT,
     val createdAt: String,
     val updatedAt: String
 )

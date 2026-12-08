@@ -1,11 +1,14 @@
 package com.sympsel.symcats.model.response
 
+import com.sympsel.symcats.model.enums.UserRole
+import com.sympsel.symcats.model.enums.UserStatus
+
 data class RegisterResponse(
     val id: String,
     val username: String,
     val nickname: String,
-    val role: String,
-    val status: String,
+    val role: UserRole,
+    val status: UserStatus,
     val createdAt: String
 )
 
@@ -14,7 +17,7 @@ data class LoginUser(
     val username: String,
     val nickname: String,
     val avatarUrl: String? = null,
-    val role: String
+    val role: UserRole
 )
 
 data class LoginResponse(
