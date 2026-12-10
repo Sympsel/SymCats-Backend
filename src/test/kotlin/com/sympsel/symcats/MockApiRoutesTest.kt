@@ -29,7 +29,7 @@ class MockApiRoutesTest @Autowired constructor(
         mockMvc.perform(get("/api/v1/pets"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.code").value(0))
-            .andExpect(jsonPath("$.data.total").value(4))
+            .andExpect(jsonPath("$.data.total").value(8))
             .andExpect(jsonPath("$.data.records[0].id").isString)
 
         mockMvc.perform(get("/api/v1/not-found"))
@@ -38,23 +38,14 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(get("/api/v1/pet-categories"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.length()").value(3))
+            .andExpect(jsonPath("$.data.length()").value(11))
 
         mockMvc.perform(get("/api/v1/announcements"))
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.total").value(3))
+            .andExpect(jsonPath("$.data.total").value(7))
             .andExpect(jsonPath("$.data.records[0].pinned").value(true))
 
-        mockMvc.perform(get("/api/v1/consultations"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.total").value(1))
-            .andExpect(jsonPath("$.data.records[0].visibility").value("PUBLIC"))
-
-        mockMvc.perform(get("/api/v1/admin/dashboard/summary"))
-            .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.availablePetCount").value(4))
-
-        mockMvc.perform(
+        val userLogin = mockMvc.perform(
             post("/api/v1/auth/login")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"account":"petlover","password":"Pet@123456"}""")
@@ -62,6 +53,98 @@ class MockApiRoutesTest @Autowired constructor(
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.tokenType").value("Bearer"))
             .andExpect(jsonPath("$.data.user.username").value("petlover"))
+            .andReturn()
+            .response
+            .contentAsString
+        val userToken = JsonPath.read<String>(userLogin, "$.data.accessToken")
+
+        val adminLogin = mockMvc.perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"account":"admin","password":"Admin@123456"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.user.role").value("ADMIN"))
+            .andReturn()
+            .response
+            .contentAsString
+        val adminToken = JsonPath.read<String>(adminLogin, "$.data.accessToken")
+
+        mockMvc.perform(get("/api/v1/admin/announcements"))
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(40101))
+
+        mockMvc.perform(
+            get("/api/v1/admin/announcements")
+                .header("Authorization", "Bearer $userToken")
+        )
+            .andExpect(status().isForbidden)
+            .andExpect(jsonPath("$.code").value(40301))
+
+        mockMvc.perform(
+            get("/api/v1/users/me")
+                .header("Authorization", "Bearer invalid-token")
+        )
+            .andExpect(status().isUnauthorized)
+            .andExpect(jsonPath("$.code").value(40101))
+
+        mockMvc.perform(
+            post("/api/v1/auth/login")
+                .header("Authorization", "Bearer invalid-token")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"account":"petlover","password":"Pet@123456"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.user.username").value("petlover"))
+
+        mockMvc.perform(
+            get("/api/v1/admin/announcements")
+                .header("Authorization", "Bearer $adminToken")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(12))
+
+        mockMvc.perform(
+            get("/api/v1/admin/announcements")
+                .header("Authorization", "Bearer $adminToken")
+                .param("status", "DRAFT")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(3))
+
+        mockMvc.perform(
+            get("/api/v1/admin/pet-categories")
+                .header("Authorization", "Bearer $adminToken")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.length()").value(12))
+
+        mockMvc.perform(get("/api/v1/consultations"))
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(5))
+            .andExpect(jsonPath("$.data.records[0].visibility").value("PUBLIC"))
+
+        mockMvc.perform(
+            get("/api/v1/consultations")
+                .param("category", "ADOPTION")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(2))
+
+        mockMvc.perform(
+            get("/api/v1/admin/consultations")
+                .header("Authorization", "Bearer $adminToken")
+                .param("status", "ANSWERED")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.total").value(6))
+
+        mockMvc.perform(
+            get("/api/v1/admin/dashboard/summary")
+                .header("Authorization", "Bearer $adminToken")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.availablePetCount").value(8))
 
         mockMvc.perform(
             post("/api/v1/auth/login")
@@ -71,7 +154,10 @@ class MockApiRoutesTest @Autowired constructor(
             .andExpect(status().isUnauthorized)
             .andExpect(jsonPath("$.code").value(40101))
 
-        mockMvc.perform(get("/api/v1/users/me"))
+        mockMvc.perform(
+            get("/api/v1/users/me")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.username").value("petlover"))
 
@@ -98,16 +184,28 @@ class MockApiRoutesTest @Autowired constructor(
             .andExpect(jsonPath("$.data.username").value("lindaxiao"))
             .andExpect(jsonPath("$.data.nickname").value("林晓"))
 
-        mockMvc.perform(get("/api/v1/users/me/overview"))
+        mockMvc.perform(
+            get("/api/v1/users/me/overview")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.pendingApplicationCount").value(1))
 
-        mockMvc.perform(get("/api/v1/admin/users").param("page", "1").param("size", "2"))
+        mockMvc.perform(
+            get("/api/v1/admin/users")
+                .header("Authorization", "Bearer $adminToken")
+                .param("page", "1")
+                .param("size", "2")
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.records.length()").value(2))
-            .andExpect(jsonPath("$.data.total").value(5))
+            .andExpect(jsonPath("$.data.total").value(12))
 
-        mockMvc.perform(get("/api/v1/admin/users").param("role", "NOT_A_ROLE"))
+        mockMvc.perform(
+            get("/api/v1/admin/users")
+                .header("Authorization", "Bearer $adminToken")
+                .param("role", "NOT_A_ROLE")
+        )
             .andExpect(status().isBadRequest)
             .andExpect(jsonPath("$.code").value(40001))
 
@@ -135,6 +233,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             patch("/api/v1/admin/users/$registeredUserId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"DISABLED","remark":"自动化测试"}""")
         )
@@ -143,6 +242,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             patch("/api/v1/admin/users/$registeredUserId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"LOCKED"}""")
         )
@@ -151,6 +251,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         val categoryBody = mockMvc.perform(
             post("/api/v1/admin/pet-categories")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -171,6 +272,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             put("/api/v1/admin/pet-categories/$categoryId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -188,6 +290,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         val petBody = mockMvc.perform(
             post("/api/v1/admin/pets")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -214,6 +317,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             put("/api/v1/admin/pets/$petId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -234,20 +338,28 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             patch("/api/v1/admin/pets/$petId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"AVAILABLE"}""")
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("AVAILABLE"))
 
-        mockMvc.perform(delete("/api/v1/admin/pets/$petId"))
+        mockMvc.perform(
+            delete("/api/v1/admin/pets/$petId")
+                .header("Authorization", "Bearer $adminToken")
+        )
             .andExpect(status().isNoContent)
 
-        mockMvc.perform(delete("/api/v1/admin/pet-categories/$categoryId"))
+        mockMvc.perform(
+            delete("/api/v1/admin/pet-categories/$categoryId")
+                .header("Authorization", "Bearer $adminToken")
+        )
             .andExpect(status().isNoContent)
 
         val applicationBody = mockMvc.perform(
             post("/api/v1/adoption-applications")
+                .header("Authorization", "Bearer $userToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -269,36 +381,52 @@ class MockApiRoutesTest @Autowired constructor(
         )
             .andExpect(status().isCreated)
             .andExpect(jsonPath("$.data.status").value("PENDING"))
+            .andExpect(jsonPath("$.data.applicant.id").value("1839200012345678901"))
             .andReturn()
             .response
             .contentAsString
         val applicationId = JsonPath.read<String>(applicationBody, "$.data.id")
 
-        mockMvc.perform(get("/api/v1/users/me/adoption-applications"))
+        mockMvc.perform(
+            get("/api/v1/users/me/adoption-applications")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.total").value(4))
 
-        mockMvc.perform(get("/api/v1/adoption-applications/$applicationId"))
+        mockMvc.perform(
+            get("/api/v1/adoption-applications/$applicationId")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.id").value(applicationId))
 
-        mockMvc.perform(delete("/api/v1/adoption-applications/$applicationId"))
+        mockMvc.perform(
+            delete("/api/v1/adoption-applications/$applicationId")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isNoContent)
 
-        mockMvc.perform(get("/api/v1/admin/adoption-applications"))
+        mockMvc.perform(
+            get("/api/v1/admin/adoption-applications")
+                .header("Authorization", "Bearer $adminToken")
+        )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.total").value(5))
+            .andExpect(jsonPath("$.data.total").value(13))
 
         mockMvc.perform(
             patch("/api/v1/admin/adoption-applications/1839200012345679204")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"REJECTED","reviewRemark":"测试拒绝原因"}""")
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("REJECTED"))
+            .andExpect(jsonPath("$.data.reviewer.id").value("1839200012345678999"))
 
         val announcementBody = mockMvc.perform(
             post("/api/v1/admin/announcements")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -320,6 +448,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             patch("/api/v1/admin/announcements/$announcementId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"PUBLISHED"}""")
         )
@@ -330,11 +459,15 @@ class MockApiRoutesTest @Autowired constructor(
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.title").value("接口测试公告"))
 
-        mockMvc.perform(delete("/api/v1/admin/announcements/$announcementId"))
+        mockMvc.perform(
+            delete("/api/v1/admin/announcements/$announcementId")
+                .header("Authorization", "Bearer $adminToken")
+        )
             .andExpect(status().isNoContent)
 
         val consultationBody = mockMvc.perform(
             post("/api/v1/consultations")
+                .header("Authorization", "Bearer $userToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content(
                     """
@@ -353,12 +486,16 @@ class MockApiRoutesTest @Autowired constructor(
             .contentAsString
         val consultationId = JsonPath.read<String>(consultationBody, "$.data.id")
 
-        mockMvc.perform(get("/api/v1/users/me/consultations"))
+        mockMvc.perform(
+            get("/api/v1/users/me/consultations")
+                .header("Authorization", "Bearer $userToken")
+        )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.total").value(3))
+            .andExpect(jsonPath("$.data.total").value(4))
 
         mockMvc.perform(
             post("/api/v1/consultations/$consultationId/replies")
+                .header("Authorization", "Bearer $userToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"content":"追加测试问题"}""")
         )
@@ -367,23 +504,29 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             post("/api/v1/admin/consultations/$consultationId/replies")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"content":"管理员测试回复"}""")
         )
             .andExpect(status().isCreated)
+            .andExpect(jsonPath("$.data.sender.id").value("1839200012345678999"))
             .andExpect(jsonPath("$.data.sender.role").value("ADMIN"))
 
         mockMvc.perform(
             patch("/api/v1/admin/consultations/$consultationId")
+                .header("Authorization", "Bearer $adminToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"status":"CLOSED"}""")
         )
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.status").value("CLOSED"))
 
-        mockMvc.perform(get("/api/v1/admin/consultations"))
+        mockMvc.perform(
+            get("/api/v1/admin/consultations")
+                .header("Authorization", "Bearer $adminToken")
+        )
             .andExpect(status().isOk)
-            .andExpect(jsonPath("$.data.total").value(5))
+            .andExpect(jsonPath("$.data.total").value(13))
 
         val pngBytes = byteArrayOf(
             0x89.toByte(), 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A,
@@ -397,6 +540,7 @@ class MockApiRoutesTest @Autowired constructor(
         )
         mockMvc.perform(
             multipart("/api/v1/files/images")
+                .header("Authorization", "Bearer $userToken")
                 .file(image)
                 .param("purpose", "PET")
         )
@@ -405,6 +549,7 @@ class MockApiRoutesTest @Autowired constructor(
 
         mockMvc.perform(
             put("/api/v1/users/me/password")
+                .header("Authorization", "Bearer $userToken")
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("""{"oldPassword":"wrong","newPassword":"NewPet@654321"}""")
         )

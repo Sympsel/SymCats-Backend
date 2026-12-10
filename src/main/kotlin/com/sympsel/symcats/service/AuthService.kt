@@ -23,42 +23,58 @@ import java.time.LocalDateTime
 @Service
 class AuthService(
     private val userMapper: UserMapper,
-    private val passwordEncoder: PasswordEncoder
+    private val passwordEncoder: PasswordEncoder,
+    private val jwtService: JwtService
 ) {
     /**
      * 校验注册信息与唯一性约束，使用 BCrypt 哈希密码后创建普通用户账号。
      *
+     * @suppress 会覆盖被禁用的账号
      * @throws MockApiException 参数不合法或用户名、手机号、邮箱已存在时抛出。
      */
     fun register(request: RegisterRequest): RegisterResponse {
         validateRegisterRequest(request)
 
-        if (userMapper.selectCount(
-                Wrappers.lambdaQuery<UserEntity>()
-                    .eq(UserEntity::username, request.username)
-            ) > 0
-        ) {
+        // 1. 一次查出同名记录，区分冲突与可覆盖
+        val sameName = userMapper.selectList(
+            Wrappers.lambdaQuery<UserEntity>().eq(UserEntity::username, request.username)
+        )
+        if (sameName.any { it.status != UserStatus.DISABLED }) {
             throw MockApiException(HttpStatus.CONFLICT, 40901, "用户名已存在")
         }
-        if (!request.phone.isNullOrBlank() &&
-            userMapper.selectCount(
+        val disabled = sameName.firstOrNull { it.status == UserStatus.DISABLED }
+
+        // 2. 唯一性校验：排除禁用账号，避免自冲突
+        if (!request.phone.isNullOrBlank() && userMapper.selectCount(
                 Wrappers.lambdaQuery<UserEntity>()
                     .eq(UserEntity::phone, request.phone.trim())
+                    .ne(UserEntity::status, UserStatus.DISABLED)
             ) > 0
-        ) {
-            throw MockApiException(HttpStatus.CONFLICT, 40901, "手机号已存在")
-        }
-        if (!request.email.isNullOrBlank() &&
-            userMapper.selectCount(
+        ) throw MockApiException(HttpStatus.CONFLICT, 40901, "手机号已存在")
+
+        if (!request.email.isNullOrBlank() && userMapper.selectCount(
                 Wrappers.lambdaQuery<UserEntity>()
                     .eq(UserEntity::email, request.email.trim().lowercase())
+                    .ne(UserEntity::status, UserStatus.DISABLED)
             ) > 0
-        ) {
-            throw MockApiException(HttpStatus.CONFLICT, 40901, "邮箱已存在")
-        }
+        ) throw MockApiException(HttpStatus.CONFLICT, 40901, "邮箱已存在")
 
         val now = LocalDateTime.now()
-        val entity = UserEntity(
+
+        // 3. 覆盖或新建
+        val entity = disabled?.apply {
+            passwordHash = passwordEncoder.encode(request.password)
+            nickname = request.nickname.trim()
+            phone = request.phone?.trim()?.takeIf(String::isNotEmpty)
+            email = request.email?.trim()?.lowercase()?.takeIf(String::isNotEmpty)
+            gender = Gender.UNKNOWN
+            role = UserRole.USER
+            status = UserStatus.ACTIVE
+            avatarUrl = null
+            lastLoginAt = null
+            createdAt = now
+            updatedAt = now
+        } ?: UserEntity(
             username = request.username,
             passwordHash = passwordEncoder.encode(request.password),
             nickname = request.nickname.trim(),
@@ -70,9 +86,11 @@ class AuthService(
             createdAt = now,
             updatedAt = now
         )
-        userMapper.insert(entity)
+
+        if (disabled != null) userMapper.updateById(entity) else userMapper.insert(entity)
+
         val saved = userMapper.selectById(entity.id)
-            ?: throw IllegalStateException("用户创建后无法读取")
+            ?: throw IllegalStateException("用户保存后无法读取")
 
         return RegisterResponse(
             id = saved.id.toString(),
@@ -111,10 +129,11 @@ class AuthService(
         userMapper.updateById(account)
 
         val role = account.role ?: UserRole.USER
+        val accessToken = jwtService.createAccessToken(account)
         return LoginResponse(
             tokenType = "Bearer",
-            accessToken = "mock-jwt.${account.id}.${role.name.lowercase()}",
-            expiresIn = 7200,
+            accessToken = accessToken,
+            expiresIn = jwtService.expirationSeconds,
             user = LoginUser(
                 id = account.id.toString(),
                 username = account.username.orEmpty(),
@@ -128,7 +147,7 @@ class AuthService(
     /**
      * 登出接口的占位实现。
      *
-     * 当前 Token 为无状态模拟 Token，客户端清除本地会话即可完成登出。
+     * JWT 为无状态令牌，客户端清除本地会话即可完成登出。
      */
     fun logout() = Unit
 

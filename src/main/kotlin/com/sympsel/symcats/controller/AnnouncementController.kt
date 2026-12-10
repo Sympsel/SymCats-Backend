@@ -8,6 +8,7 @@ import com.sympsel.symcats.model.request.CreateAnnouncementRequest
 import com.sympsel.symcats.model.request.UpdateAnnouncementRequest
 import com.sympsel.symcats.model.response.Announcement
 import com.sympsel.symcats.service.AnnouncementService
+import com.sympsel.symcats.service.CurrentUserResolver
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -17,6 +18,7 @@ import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.PutMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -27,7 +29,8 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1")
 class AnnouncementController(
-    private val announcementService: AnnouncementService
+    private val announcementService: AnnouncementService,
+    private val currentUserResolver: CurrentUserResolver
 ) {
     /**
      * 分页查询已发布公告，置顶内容优先。
@@ -83,13 +86,18 @@ class AnnouncementController(
      */
     @PostMapping("/admin/announcements")
     fun createAnnouncement(
-        @RequestBody request: CreateAnnouncementRequest
+        @RequestBody request: CreateAnnouncementRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<ApiResponse<Announcement>> =
         ResponseEntity
             .status(HttpStatus.CREATED)
             .body(
                 ApiResponse.success(
-                    announcementService.createAnnouncement(request),
+                    announcementService.createAnnouncement(
+                        request,
+                        currentUserResolver.resolveUserId(authorization)
+                    ),
                     "公告创建成功"
                 )
             )
@@ -100,9 +108,17 @@ class AnnouncementController(
     @PutMapping("/admin/announcements/{announcementId}")
     fun updateAnnouncement(
         @PathVariable announcementId: String,
-        @RequestBody request: UpdateAnnouncementRequest
+        @RequestBody request: UpdateAnnouncementRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ApiResponse<Announcement> =
-        ApiResponse.success(announcementService.updateAnnouncement(announcementId, request))
+        ApiResponse.success(
+            announcementService.updateAnnouncement(
+                announcementId,
+                request,
+                currentUserResolver.resolveUserId(authorization)
+            )
+        )
 
     /**
      * 发布、下线或重新切换公告状态。
@@ -110,10 +126,16 @@ class AnnouncementController(
     @PatchMapping("/admin/announcements/{announcementId}")
     fun updateAnnouncementStatus(
         @PathVariable announcementId: String,
-        @RequestBody request: AnnouncementStatusUpdateRequest
+        @RequestBody request: AnnouncementStatusUpdateRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ApiResponse<Announcement> =
         ApiResponse.success(
-            announcementService.updateAnnouncementStatus(announcementId, request)
+            announcementService.updateAnnouncementStatus(
+                announcementId,
+                request,
+                currentUserResolver.resolveUserId(authorization)
+            )
         )
 
     /**

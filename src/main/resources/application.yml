@@ -22,6 +22,7 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
   global-config:
     banner: false
     db-config:
@@ -39,3 +40,7 @@ server:
 symcats:
   mock:
     upload-dir: uploads
+  jwt:
+    secret: ${SYMCATS_JWT_SECRET:symcats-development-jwt-secret-change-before-production}
+    issuer: ${SYMCATS_JWT_ISSUER:symcats-backend}
+    expiration-seconds: ${SYMCATS_JWT_EXPIRATION_SECONDS:7200}

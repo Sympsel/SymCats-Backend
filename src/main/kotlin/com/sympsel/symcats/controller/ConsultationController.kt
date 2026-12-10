@@ -11,6 +11,7 @@ import com.sympsel.symcats.model.request.CreateConsultationRequest
 import com.sympsel.symcats.model.response.Consultation
 import com.sympsel.symcats.model.response.ConsultationReply
 import com.sympsel.symcats.service.ConsultationService
+import com.sympsel.symcats.service.CurrentUserResolver
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.GetMapping
@@ -18,6 +19,7 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -28,7 +30,8 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1")
 class ConsultationController(
-    private val consultationService: ConsultationService
+    private val consultationService: ConsultationService,
+    private val currentUserResolver: CurrentUserResolver
 ) {
     /**
      * 分页查询已回复的公开咨询。
@@ -58,17 +61,29 @@ class ConsultationController(
      */
     @PostMapping("/consultations")
     fun createConsultation(
-        @RequestBody request: CreateConsultationRequest
+        @RequestBody request: CreateConsultationRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<ApiResponse<Consultation>> =
         ResponseEntity
             .status(HttpStatus.CREATED)
-            .body(ApiResponse.success(consultationService.createConsultation(request), "咨询提交成功"))
+            .body(
+                ApiResponse.success(
+                    consultationService.createConsultation(
+                        currentUserResolver.resolveUserId(authorization),
+                        request
+                    ),
+                    "咨询提交成功"
+                )
+            )
 
     /**
      * 分页查询当前用户自己的咨询。
      */
     @GetMapping("/users/me/consultations")
     fun listMyConsultations(
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?,
         @RequestParam(required = false) status: ConsultationStatus?,
         @RequestParam(defaultValue = "1") page: Int,
         @RequestParam(defaultValue = "10") size: Int,
@@ -76,7 +91,14 @@ class ConsultationController(
         @RequestParam(defaultValue = "desc") sortOrder: String
     ): ApiResponse<PageResponse<Consultation>> =
         ApiResponse.success(
-            consultationService.listMyConsultations(status, page, size, sortBy, sortOrder)
+            consultationService.listMyConsultations(
+                currentUserResolver.resolveUserId(authorization),
+                status,
+                page,
+                size,
+                sortBy,
+                sortOrder
+            )
         )
 
     /**
@@ -94,13 +116,19 @@ class ConsultationController(
     @PostMapping("/consultations/{consultationId}/replies")
     fun addUserReply(
         @PathVariable consultationId: String,
-        @RequestBody request: CreateConsultationReplyRequest
+        @RequestBody request: CreateConsultationReplyRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<ApiResponse<ConsultationReply>> =
         ResponseEntity
             .status(HttpStatus.CREATED)
             .body(
                 ApiResponse.success(
-                    consultationService.addUserReply(consultationId, request),
+                    consultationService.addUserReply(
+                        consultationId,
+                        currentUserResolver.resolveUserId(authorization),
+                        request
+                    ),
                     "追加提问成功"
                 )
             )
@@ -138,13 +166,19 @@ class ConsultationController(
     @PostMapping("/admin/consultations/{consultationId}/replies")
     fun addAdminReply(
         @PathVariable consultationId: String,
-        @RequestBody request: CreateConsultationReplyRequest
+        @RequestBody request: CreateConsultationReplyRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<ApiResponse<ConsultationReply>> =
         ResponseEntity
             .status(HttpStatus.CREATED)
             .body(
                 ApiResponse.success(
-                    consultationService.addAdminReply(consultationId, request),
+                    consultationService.addAdminReply(
+                        consultationId,
+                        request,
+                        currentUserResolver.resolveUserId(authorization)
+                    ),
                     "回复成功"
                 )
             )

@@ -25,10 +25,10 @@ class PetCategoryService(
      */
     fun listEnabledCategories(): List<PetCategory> =
         categoryMapper.selectList(
-            Wrappers.lambdaQuery<PetCategoryEntity>()
-                .eq(PetCategoryEntity::enabled, true)
-                .orderByAsc(PetCategoryEntity::sortOrder)
-                .orderByDesc(PetCategoryEntity::createdAt)
+            Wrappers.query<PetCategoryEntity>()
+                .eq("enabled", true)
+                .orderByAsc("sort_order")
+                .orderByDesc("created_at")
         ).map(::toResponse)
 
     /**
@@ -50,9 +50,9 @@ class PetCategoryService(
      */
     fun listAllCategories(): List<PetCategory> =
         categoryMapper.selectList(
-            Wrappers.lambdaQuery<PetCategoryEntity>()
-                .orderByAsc(PetCategoryEntity::sortOrder)
-                .orderByDesc(PetCategoryEntity::createdAt)
+            Wrappers.query<PetCategoryEntity>()
+                .orderByAsc("sort_order")
+                .orderByDesc("created_at")
         ).map(::toResponse)
 
     /**

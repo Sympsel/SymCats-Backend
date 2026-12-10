@@ -13,14 +13,6 @@ import java.time.LocalDateTime
 import java.time.LocalTime
 import java.time.format.DateTimeFormatter
 
-/**
- * 演示数据使用的固定用户 ID。
- */
-internal object DatabaseIds {
-    const val CURRENT_USER_ID = 1839200012345678901L
-    const val ADMIN_USER_ID = 1839200012345678999L
-}
-
 private val apiDateTimeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
 
 internal fun LocalDateTime?.toApiTime(): String? =

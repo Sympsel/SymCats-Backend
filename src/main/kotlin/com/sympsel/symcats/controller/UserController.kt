@@ -9,8 +9,8 @@ import com.sympsel.symcats.model.request.ProfileUpdateRequest
 import com.sympsel.symcats.model.request.UserStatusUpdateRequest
 import com.sympsel.symcats.model.response.UserOverview
 import com.sympsel.symcats.model.response.UserResponse
+import com.sympsel.symcats.service.CurrentUserResolver
 import com.sympsel.symcats.service.UserService
-import com.sympsel.symcats.service.resolveCurrentUserId
 import org.springframework.web.bind.annotation.GetMapping
 import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
@@ -27,10 +27,11 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1")
 class UserController(
-    private val userService: UserService
+    private val userService: UserService,
+    private val currentUserResolver: CurrentUserResolver
 ) {
     /**
-     * 根据 Authorization 中的模拟 JWT 返回当前用户资料。
+     * 根据 Authorization 中的 JWT 返回当前用户资料。
      */
     @GetMapping("/users/me")
     fun getCurrentUser(
@@ -38,7 +39,7 @@ class UserController(
         authorization: String?
     ): ApiResponse<UserResponse> =
         ApiResponse.success(
-            userService.getCurrentUser(resolveCurrentUserId(authorization))
+            userService.getCurrentUser(currentUserResolver.resolveUserId(authorization))
         )
 
     /**
@@ -53,7 +54,7 @@ class UserController(
         ApiResponse.success(
             userService.updateCurrentUser(
                 request = request,
-                userId = resolveCurrentUserId(authorization)
+                userId = currentUserResolver.resolveUserId(authorization)
             )
         )
 
@@ -68,7 +69,7 @@ class UserController(
     ): ApiResponse<Any?> {
         userService.updatePassword(
             request = request,
-            userId = resolveCurrentUserId(authorization)
+            userId = currentUserResolver.resolveUserId(authorization)
         )
         return ApiResponse.message("密码修改成功")
     }
@@ -83,7 +84,7 @@ class UserController(
     ): ApiResponse<UserOverview> =
         ApiResponse.success(
             userService.getCurrentUserOverview(
-                resolveCurrentUserId(authorization)
+                currentUserResolver.resolveUserId(authorization)
             )
         )
 
@@ -110,7 +111,15 @@ class UserController(
     @PatchMapping("/admin/users/{userId}")
     fun updateUserStatus(
         @PathVariable userId: String,
-        @RequestBody request: UserStatusUpdateRequest
+        @RequestBody request: UserStatusUpdateRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ApiResponse<UserResponse> =
-        ApiResponse.success(userService.updateUserStatus(userId, request))
+        ApiResponse.success(
+            userService.updateUserStatus(
+                userId,
+                request,
+                currentUserResolver.resolveUserId(authorization)
+            )
+        )
 }

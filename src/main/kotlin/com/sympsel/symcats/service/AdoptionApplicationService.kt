@@ -39,7 +39,10 @@ class AdoptionApplicationService(
      * 宠物必须处于待领养状态，且同一用户不能重复提交待审核申请。
      */
     @Transactional
-    fun createApplication(request: CreateAdoptionApplicationRequest): AdoptionApplication {
+    fun createApplication(
+        userId: Long,
+        request: CreateAdoptionApplicationRequest
+    ): AdoptionApplication {
         validateCreateRequest(request)
         val petId = request.petId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "宠物不存在")
@@ -50,7 +53,7 @@ class AdoptionApplicationService(
         }
         val duplicate = applicationMapper.selectCount(
             Wrappers.lambdaQuery<AdoptionApplicationEntity>()
-                .eq(AdoptionApplicationEntity::applicantId, DatabaseIds.CURRENT_USER_ID)
+                .eq(AdoptionApplicationEntity::applicantId, userId)
                 .eq(AdoptionApplicationEntity::petId, petId)
                 .eq(AdoptionApplicationEntity::status, AdoptionApplicationStatus.PENDING)
         )
@@ -61,7 +64,7 @@ class AdoptionApplicationService(
         val now = LocalDateTime.now()
         val entity = AdoptionApplicationEntity(
             petId = petId,
-            applicantId = DatabaseIds.CURRENT_USER_ID,
+            applicantId = userId,
             contactPhone = request.contactPhone,
             occupation = request.occupation,
             housingType = request.housingType,
@@ -87,6 +90,7 @@ class AdoptionApplicationService(
      * 分页查询当前用户提交的领养申请，可按申请状态过滤。
      */
     fun listMyApplications(
+        userId: Long,
         status: AdoptionApplicationStatus?,
         page: Int,
         size: Int,
@@ -94,7 +98,7 @@ class AdoptionApplicationService(
         sortOrder: String
     ): PageResponse<AdoptionApplication> {
         val query = Wrappers.lambdaQuery<AdoptionApplicationEntity>()
-            .eq(AdoptionApplicationEntity::applicantId, DatabaseIds.CURRENT_USER_ID)
+            .eq(AdoptionApplicationEntity::applicantId, userId)
         status?.let { query.eq(AdoptionApplicationEntity::status, it) }
         return selectPage(query, page, size, sortBy, sortOrder)
     }
@@ -102,24 +106,26 @@ class AdoptionApplicationService(
     /**
      * 获取领养申请详情及其关联的用户、宠物摘要。
      */
-    fun getApplication(applicationId: String): AdoptionApplication {
+    fun getApplication(applicationId: String, userId: Long): AdoptionApplication {
         val id = applicationId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
-        return toResponse(
-            applicationMapper.selectById(id)
-                ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
-        )
+        val application = applicationMapper.selectById(id)
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
+        if (application.applicantId != userId) {
+            throw MockApiException(HttpStatus.FORBIDDEN, 40301, "不能查看他人的领养申请")
+        }
+        return toResponse(application)
     }
 
     /**
      * 取消当前用户自己的待审核申请；其他状态和他人申请不允许取消。
      */
-    fun cancelApplication(applicationId: String) {
+    fun cancelApplication(applicationId: String, userId: Long) {
         val id = applicationId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
         val application = applicationMapper.selectById(id)
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
-        if (application.applicantId != DatabaseIds.CURRENT_USER_ID) {
+        if (application.applicantId != userId) {
             throw MockApiException(HttpStatus.FORBIDDEN, 40301, "不能取消他人的领养申请")
         }
         if (application.status != AdoptionApplicationStatus.PENDING) {
@@ -187,7 +193,8 @@ class AdoptionApplicationService(
     @Transactional
     fun reviewApplication(
         applicationId: String,
-        request: ReviewAdoptionApplicationRequest
+        request: ReviewAdoptionApplicationRequest,
+        reviewerId: Long
     ): AdoptionApplication {
         val id = applicationId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "领养申请不存在")
@@ -243,7 +250,7 @@ class AdoptionApplicationService(
 
         application.status = targetStatus
         application.reviewRemark = request.reviewRemark
-        application.reviewerId = DatabaseIds.ADMIN_USER_ID
+        application.reviewerId = reviewerId
         application.reviewedAt = now
         application.updatedAt = now
         applicationMapper.updateById(application)

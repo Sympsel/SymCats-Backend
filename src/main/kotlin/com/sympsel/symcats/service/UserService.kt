@@ -41,7 +41,7 @@ class UserService(
      * 返回指定用户的完整资料，默认使用当前登录用户 ID。
      */
     fun getCurrentUser(
-        userId: Long = DatabaseIds.CURRENT_USER_ID
+        userId: Long
     ): UserResponse =
         currentUserEntity(userId).toUserResponse()
 
@@ -54,7 +54,7 @@ class UserService(
      */
     fun updateCurrentUser(
         request: ProfileUpdateRequest,
-        userId: Long = DatabaseIds.CURRENT_USER_ID
+        userId: Long
     ): UserResponse {
         validateProfileUpdate(request)
         val current = currentUserEntity(userId)
@@ -99,7 +99,7 @@ class UserService(
      */
     fun updatePassword(
         request: PasswordUpdateRequest,
-        userId: Long = DatabaseIds.CURRENT_USER_ID
+        userId: Long
     ) {
         if (!request.newPassword.matches(Regex("^(?=.*[A-Za-z])(?=.*\\d).{8,32}$"))) {
             throw MockApiException(
@@ -127,7 +127,7 @@ class UserService(
      * 汇总指定用户的领养申请、平台回复和进行中咨询数量。
      */
     fun getCurrentUserOverview(
-        userId: Long = DatabaseIds.CURRENT_USER_ID
+        userId: Long
     ): UserOverview {
         val pendingApplications = applicationMapper.selectCount(
             Wrappers.lambdaQuery<AdoptionApplicationEntity>()
@@ -237,10 +237,14 @@ class UserService(
      *
      * 管理员账号不能通过该入口禁用自身，避免管理端失去可用管理员。
      */
-    fun updateUserStatus(userId: String, request: UserStatusUpdateRequest): UserResponse {
+    fun updateUserStatus(
+        userId: String,
+        request: UserStatusUpdateRequest,
+        adminId: Long
+    ): UserResponse {
         val id = userId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "用户不存在")
-        if (id == DatabaseIds.ADMIN_USER_ID && request.status == UserStatus.DISABLED) {
+        if (id == adminId && request.status == UserStatus.DISABLED) {
             throw MockApiException(HttpStatus.CONFLICT, 40902, "管理员不能禁用自己")
         }
         val account = userMapper.selectById(id)

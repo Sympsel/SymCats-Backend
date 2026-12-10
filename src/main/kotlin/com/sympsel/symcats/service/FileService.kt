@@ -32,7 +32,7 @@ class FileService(
      *
      * @throws MockApiException 文件为空、格式不匹配、用途非法或超过大小限制时抛出。
      */
-    fun uploadImage(file: MultipartFile, purpose: String): UploadedFile {
+    fun uploadImage(file: MultipartFile, purpose: String, uploaderId: Long): UploadedFile {
         if (file.isEmpty) {
             throw MockApiException(HttpStatus.BAD_REQUEST, 40001, "上传文件不能为空")
         }
@@ -80,7 +80,7 @@ class FileService(
         val url = "/uploads/$year/$month/$storedName"
         val nowTime = LocalDateTime.now()
         val record = FileRecordEntity(
-            uploaderId = DatabaseIds.CURRENT_USER_ID,
+            uploaderId = uploaderId,
             originalName = originalName,
             storedName = storedName,
             url = url,

@@ -7,6 +7,7 @@ import com.sympsel.symcats.model.request.CreateAdoptionApplicationRequest
 import com.sympsel.symcats.model.request.ReviewAdoptionApplicationRequest
 import com.sympsel.symcats.model.response.AdoptionApplication
 import com.sympsel.symcats.service.AdoptionApplicationService
+import com.sympsel.symcats.service.CurrentUserResolver
 import org.springframework.http.HttpStatus
 import org.springframework.http.ResponseEntity
 import org.springframework.web.bind.annotation.DeleteMapping
@@ -15,6 +16,7 @@ import org.springframework.web.bind.annotation.PatchMapping
 import org.springframework.web.bind.annotation.PathVariable
 import org.springframework.web.bind.annotation.PostMapping
 import org.springframework.web.bind.annotation.RequestBody
+import org.springframework.web.bind.annotation.RequestHeader
 import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
@@ -25,20 +27,26 @@ import org.springframework.web.bind.annotation.RestController
 @RestController
 @RequestMapping("/api/v1")
 class AdoptionApplicationController(
-    private val adoptionApplicationService: AdoptionApplicationService
+    private val adoptionApplicationService: AdoptionApplicationService,
+    private val currentUserResolver: CurrentUserResolver
 ) {
     /**
      * 为当前用户提交一条待审核领养申请。
      */
     @PostMapping("/adoption-applications")
     fun createApplication(
-        @RequestBody request: CreateAdoptionApplicationRequest
+        @RequestBody request: CreateAdoptionApplicationRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<ApiResponse<AdoptionApplication>> =
         ResponseEntity
             .status(HttpStatus.CREATED)
             .body(
                 ApiResponse.success(
-                    adoptionApplicationService.createApplication(request),
+                    adoptionApplicationService.createApplication(
+                        currentUserResolver.resolveUserId(authorization),
+                        request
+                    ),
                     "领养申请提交成功"
                 )
             )
@@ -48,6 +56,8 @@ class AdoptionApplicationController(
      */
     @GetMapping("/users/me/adoption-applications")
     fun listMyApplications(
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?,
         @RequestParam(required = false) status: AdoptionApplicationStatus?,
         @RequestParam(defaultValue = "1") page: Int,
         @RequestParam(defaultValue = "10") size: Int,
@@ -55,7 +65,14 @@ class AdoptionApplicationController(
         @RequestParam(defaultValue = "desc") sortOrder: String
     ): ApiResponse<PageResponse<AdoptionApplication>> =
         ApiResponse.success(
-            adoptionApplicationService.listMyApplications(status, page, size, sortBy, sortOrder)
+            adoptionApplicationService.listMyApplications(
+                currentUserResolver.resolveUserId(authorization),
+                status,
+                page,
+                size,
+                sortBy,
+                sortOrder
+            )
         )
 
     /**
@@ -63,18 +80,30 @@ class AdoptionApplicationController(
      */
     @GetMapping("/adoption-applications/{applicationId}")
     fun getApplication(
-        @PathVariable applicationId: String
+        @PathVariable applicationId: String,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ApiResponse<AdoptionApplication> =
-        ApiResponse.success(adoptionApplicationService.getApplication(applicationId))
+        ApiResponse.success(
+            adoptionApplicationService.getApplication(
+                applicationId,
+                currentUserResolver.resolveUserId(authorization)
+            )
+        )
 
     /**
      * 取消当前用户自己的待审核申请。
      */
     @DeleteMapping("/adoption-applications/{applicationId}")
     fun cancelApplication(
-        @PathVariable applicationId: String
+        @PathVariable applicationId: String,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ResponseEntity<Void> {
-        adoptionApplicationService.cancelApplication(applicationId)
+        adoptionApplicationService.cancelApplication(
+            applicationId,
+            currentUserResolver.resolveUserId(authorization)
+        )
         return ResponseEntity.noContent().build()
     }
 
@@ -113,10 +142,16 @@ class AdoptionApplicationController(
     @PatchMapping("/admin/adoption-applications/{applicationId}")
     fun reviewApplication(
         @PathVariable applicationId: String,
-        @RequestBody request: ReviewAdoptionApplicationRequest
+        @RequestBody request: ReviewAdoptionApplicationRequest,
+        @RequestHeader(value = "Authorization", required = false)
+        authorization: String?
     ): ApiResponse<AdoptionApplication> =
         ApiResponse.success(
-            adoptionApplicationService.reviewApplication(applicationId, request),
+            adoptionApplicationService.reviewApplication(
+                applicationId,
+                request,
+                currentUserResolver.resolveUserId(authorization)
+            ),
             "审核完成"
         )
 }

@@ -1,6 +1,6 @@
 package com.sympsel.symcats.service
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper
 import com.baomidou.mybatisplus.core.toolkit.Wrappers
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.sympsel.symcats.common.api.PageResponse
@@ -44,10 +44,10 @@ class ConsultationService(
         sortBy: String,
         sortOrder: String
     ): PageResponse<Consultation> {
-        val query = Wrappers.lambdaQuery<ConsultationEntity>()
-            .eq(ConsultationEntity::visibility, ConsultationVisibility.PUBLIC)
-            .eq(ConsultationEntity::status, ConsultationStatus.ANSWERED)
-        category?.let { query.eq(ConsultationEntity::category, it) }
+        val query = Wrappers.query<ConsultationEntity>()
+            .eq("visibility", ConsultationVisibility.PUBLIC.name)
+            .eq("status", ConsultationStatus.ANSWERED.name)
+        category?.let { query.eq("category", it.name) }
         addKeyword(query, keyword)
         return selectPage(query, page, size, sortBy, sortOrder)
     }
@@ -55,11 +55,14 @@ class ConsultationService(
     /**
      * 为当前用户创建待处理咨询。
      */
-    fun createConsultation(request: CreateConsultationRequest): Consultation {
+    fun createConsultation(
+        userId: Long,
+        request: CreateConsultationRequest
+    ): Consultation {
         validateCreateRequest(request)
         val now = LocalDateTime.now()
         val entity = ConsultationEntity(
-            userId = DatabaseIds.CURRENT_USER_ID,
+            userId = userId,
             category = request.category,
             subject = request.subject.trim(),
             content = request.content,
@@ -79,15 +82,16 @@ class ConsultationService(
      * 分页查询当前用户自己的咨询，可按状态过滤。
      */
     fun listMyConsultations(
+        userId: Long,
         status: ConsultationStatus?,
         page: Int,
         size: Int,
         sortBy: String,
         sortOrder: String
     ): PageResponse<Consultation> {
-        val query = Wrappers.lambdaQuery<ConsultationEntity>()
-            .eq(ConsultationEntity::userId, DatabaseIds.CURRENT_USER_ID)
-        status?.let { query.eq(ConsultationEntity::status, it) }
+        val query = Wrappers.query<ConsultationEntity>()
+            .eq("user_id", userId)
+        status?.let { query.eq("status", it.name) }
         return selectPage(query, page, size, sortBy, sortOrder)
     }
 
@@ -110,6 +114,7 @@ class ConsultationService(
     @Transactional
     fun addUserReply(
         consultationId: String,
+        userId: Long,
         request: CreateConsultationReplyRequest
     ): ConsultationReply {
         if (request.content.isBlank()) {
@@ -119,7 +124,7 @@ class ConsultationService(
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "咨询不存在")
         val consultation = consultationMapper.selectById(id)
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "咨询不存在")
-        if (consultation.userId != DatabaseIds.CURRENT_USER_ID) {
+        if (consultation.userId != userId) {
             throw MockApiException(HttpStatus.FORBIDDEN, 40301, "只能回复自己的咨询")
         }
         if (consultation.status == ConsultationStatus.CLOSED) {
@@ -129,7 +134,7 @@ class ConsultationService(
         val now = LocalDateTime.now()
         val reply = ConsultationReplyEntity(
             consultationId = id,
-            senderId = DatabaseIds.CURRENT_USER_ID,
+            senderId = userId,
             senderRole = UserRole.USER,
             content = request.content,
             createdAt = now,
@@ -156,10 +161,10 @@ class ConsultationService(
         sortBy: String,
         sortOrder: String
     ): PageResponse<Consultation> {
-        val query = Wrappers.lambdaQuery<ConsultationEntity>()
-        status?.let { query.eq(ConsultationEntity::status, it) }
-        visibility?.let { query.eq(ConsultationEntity::visibility, it) }
-        category?.let { query.eq(ConsultationEntity::category, it) }
+        val query = Wrappers.query<ConsultationEntity>()
+        status?.let { query.eq("status", it.name) }
+        visibility?.let { query.eq("visibility", it.name) }
+        category?.let { query.eq("category", it.name) }
         addKeyword(query, keyword)
         return selectPage(query, page, size, sortBy, sortOrder)
     }
@@ -172,7 +177,8 @@ class ConsultationService(
     @Transactional
     fun addAdminReply(
         consultationId: String,
-        request: CreateConsultationReplyRequest
+        request: CreateConsultationReplyRequest,
+        adminId: Long
     ): ConsultationReply {
         if (request.content.isBlank()) {
             throw MockApiException(HttpStatus.BAD_REQUEST, 40001, "回复内容不能为空")
@@ -188,7 +194,7 @@ class ConsultationService(
         val now = LocalDateTime.now()
         val reply = ConsultationReplyEntity(
             consultationId = id,
-            senderId = DatabaseIds.ADMIN_USER_ID,
+            senderId = adminId,
             senderRole = UserRole.ADMIN,
             content = request.content,
             createdAt = now,
@@ -220,7 +226,7 @@ class ConsultationService(
     }
 
     private fun selectPage(
-        query: LambdaQueryWrapper<ConsultationEntity>,
+        query: QueryWrapper<ConsultationEntity>,
         page: Int,
         size: Int,
         sortBy: String,
@@ -235,15 +241,20 @@ class ConsultationService(
                 "sortOrder 必须为 asc 或 desc"
             )
         }
-        when (sortBy) {
-            "createdAt" -> query.orderBy(true, ascending, ConsultationEntity::createdAt)
-            "updatedAt" -> query.orderBy(true, ascending, ConsultationEntity::updatedAt)
-            "lastReplyAt" -> query.orderBy(true, ascending, ConsultationEntity::lastReplyAt)
+        val column = when (sortBy) {
+            "createdAt" -> "created_at"
+            "updatedAt" -> "updated_at"
+            "lastReplyAt" -> "last_reply_at"
             else -> throw MockApiException(
                 HttpStatus.BAD_REQUEST,
                 40001,
                 "sortBy 参数不受支持"
             )
+        }
+        if (ascending) {
+            query.orderByAsc(column)
+        } else {
+            query.orderByDesc(column)
         }
         val result = consultationMapper.selectPage(
             Page(page.toLong(), size.toLong()),
@@ -259,15 +270,15 @@ class ConsultationService(
     }
 
     private fun addKeyword(
-        query: LambdaQueryWrapper<ConsultationEntity>,
+        query: QueryWrapper<ConsultationEntity>,
         keyword: String?
     ) {
         val normalized = keyword?.trim()
         if (!normalized.isNullOrEmpty()) {
             query.and {
-                it.like(ConsultationEntity::subject, normalized)
+                it.like("subject", normalized)
                     .or()
-                    .like(ConsultationEntity::content, normalized)
+                    .like("content", normalized)
             }
         }
     }

@@ -13,6 +13,7 @@ spring:
 mybatis-plus:
   configuration:
     map-underscore-to-camel-case: true
+    default-enum-type-handler: org.apache.ibatis.type.EnumTypeHandler
   global-config:
     banner: false
     db-config:
@@ -20,3 +21,9 @@ mybatis-plus:
       logic-delete-field: deleted
       logic-delete-value: 1
       logic-not-delete-value: 0
+
+symcats:
+  jwt:
+    secret: symcats-test-jwt-secret-with-at-least-thirty-two-bytes
+    issuer: symcats-backend-test
+    expiration-seconds: 7200

@@ -1,6 +1,6 @@
 package com.sympsel.symcats.service
 
-import com.baomidou.mybatisplus.core.conditions.query.LambdaQueryWrapper
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper
 import com.baomidou.mybatisplus.core.toolkit.Wrappers
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page
 import com.sympsel.symcats.common.api.PageResponse
@@ -33,11 +33,11 @@ class AnnouncementService(
         sortBy: String,
         sortOrder: String
     ): PageResponse<Announcement> {
-        val query = Wrappers.lambdaQuery<AnnouncementEntity>()
-            .eq(AnnouncementEntity::status, AnnouncementStatus.PUBLISHED)
-            .le(AnnouncementEntity::publishedAt, LocalDateTime.now())
+        val query = Wrappers.query<AnnouncementEntity>()
+            .eq("status", AnnouncementStatus.PUBLISHED.name)
+            .le("published_at", LocalDateTime.now())
         addKeyword(query, keyword)
-        query.orderByDesc(AnnouncementEntity::pinned)
+        query.orderByDesc("pinned")
         addOrder(query, sortBy, sortOrder)
         return selectPage(query, page, size)
     }
@@ -68,8 +68,8 @@ class AnnouncementService(
         sortBy: String,
         sortOrder: String
     ): PageResponse<Announcement> {
-        val query = Wrappers.lambdaQuery<AnnouncementEntity>()
-        status?.let { query.eq(AnnouncementEntity::status, it) }
+        val query = Wrappers.query<AnnouncementEntity>()
+        status?.let { query.eq("status", it.name) }
         addKeyword(query, keyword)
         addOrder(query, sortBy, sortOrder)
         return selectPage(query, page, size)
@@ -89,7 +89,10 @@ class AnnouncementService(
     /**
      * 创建草稿或立即发布的公告，并记录创建管理员。
      */
-    fun createAnnouncement(request: CreateAnnouncementRequest): Announcement {
+    fun createAnnouncement(
+        request: CreateAnnouncementRequest,
+        adminId: Long
+    ): Announcement {
         validateRequest(request.title, request.summary, request.content)
         val status = request.status
         if (status !in setOf(AnnouncementStatus.DRAFT, AnnouncementStatus.PUBLISHED)) {
@@ -104,7 +107,7 @@ class AnnouncementService(
             pinned = request.pinned,
             status = status,
             publishedAt = if (status == AnnouncementStatus.PUBLISHED) now else null,
-            createdBy = DatabaseIds.ADMIN_USER_ID,
+            createdBy = adminId,
             createdAt = now,
             updatedAt = now
         )
@@ -120,7 +123,8 @@ class AnnouncementService(
      */
     fun updateAnnouncement(
         announcementId: String,
-        request: UpdateAnnouncementRequest
+        request: UpdateAnnouncementRequest,
+        adminId: Long
     ): Announcement {
         validateRequest(request.title, request.summary, request.content)
         val id = announcementId.toLongOrNull()
@@ -132,7 +136,7 @@ class AnnouncementService(
         current.content = request.content
         current.coverUrl = request.coverUrl
         current.pinned = request.pinned
-        current.updatedBy = DatabaseIds.ADMIN_USER_ID
+        current.updatedBy = adminId
         current.updatedAt = LocalDateTime.now()
         announcementMapper.updateById(current)
         return toResponse(current)
@@ -143,7 +147,8 @@ class AnnouncementService(
      */
     fun updateAnnouncementStatus(
         announcementId: String,
-        request: AnnouncementStatusUpdateRequest
+        request: AnnouncementStatusUpdateRequest,
+        adminId: Long
     ): Announcement {
         val id = announcementId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "公告不存在")
@@ -154,7 +159,7 @@ class AnnouncementService(
         if (request.status == AnnouncementStatus.PUBLISHED && current.publishedAt == null) {
             current.publishedAt = now
         }
-        current.updatedBy = DatabaseIds.ADMIN_USER_ID
+        current.updatedBy = adminId
         current.updatedAt = now
         announcementMapper.updateById(current)
         return toResponse(current)
@@ -172,7 +177,7 @@ class AnnouncementService(
     }
 
     private fun selectPage(
-        query: LambdaQueryWrapper<AnnouncementEntity>,
+        query: QueryWrapper<AnnouncementEntity>,
         page: Int,
         size: Int
     ): PageResponse<Announcement> {
@@ -190,21 +195,21 @@ class AnnouncementService(
     }
 
     private fun addKeyword(
-        query: LambdaQueryWrapper<AnnouncementEntity>,
+        query: QueryWrapper<AnnouncementEntity>,
         keyword: String?
     ) {
         val normalized = keyword?.trim()
         if (!normalized.isNullOrEmpty()) {
             query.and {
-                it.like(AnnouncementEntity::title, normalized)
+                it.like("title", normalized)
                     .or()
-                    .like(AnnouncementEntity::summary, normalized)
+                    .like("summary", normalized)
             }
         }
     }
 
     private fun addOrder(
-        query: LambdaQueryWrapper<AnnouncementEntity>,
+        query: QueryWrapper<AnnouncementEntity>,
         sortBy: String,
         sortOrder: String
     ) {
@@ -217,16 +222,21 @@ class AnnouncementService(
                 "sortOrder 必须为 asc 或 desc"
             )
         }
-        when (sortBy) {
-            "createdAt" -> query.orderBy(true, ascending, AnnouncementEntity::createdAt)
-            "updatedAt" -> query.orderBy(true, ascending, AnnouncementEntity::updatedAt)
-            "publishedAt" -> query.orderBy(true, ascending, AnnouncementEntity::publishedAt)
-            "title" -> query.orderBy(true, ascending, AnnouncementEntity::title)
+        val column = when (sortBy) {
+            "createdAt" -> "created_at"
+            "updatedAt" -> "updated_at"
+            "publishedAt" -> "published_at"
+            "title" -> "title"
             else -> throw MockApiException(
                 HttpStatus.BAD_REQUEST,
                 40001,
                 "sortBy 参数不受支持"
             )
+        }
+        if (ascending) {
+            query.orderByAsc(column)
+        } else {
+            query.orderByDesc(column)
         }
     }
 

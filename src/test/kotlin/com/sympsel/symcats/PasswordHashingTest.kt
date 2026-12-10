@@ -54,10 +54,14 @@ class PasswordHashingTest @Autowired constructor(
     fun `changing password stores a new bcrypt hash and invalidates the old password`() {
         val oldPassword = "Pet@123456"
         val newPassword = "NewPet@654321"
+        val userId = requireNotNull(userMapper.findByAccount("petlover")?.id)
         val previousHash = requireNotNull(userMapper.findByAccount("petlover")?.passwordHash)
         assertTrue(passwordEncoder.matches(oldPassword, previousHash))
 
-        userService.updatePassword(PasswordUpdateRequest(oldPassword, newPassword))
+        userService.updatePassword(
+            PasswordUpdateRequest(oldPassword, newPassword),
+            userId = userId
+        )
 
         val updatedHash = requireNotNull(userMapper.findByAccount("petlover")?.passwordHash)
         assertNotEquals(previousHash, updatedHash)

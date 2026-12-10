@@ -1,20 +1,26 @@
 package com.sympsel.symcats.service
 
+import com.sympsel.symcats.common.exception.MockApiException
+import org.springframework.http.HttpStatus
+import org.springframework.stereotype.Service
+
 /**
- * 从模拟 JWT 中解析当前请求用户 ID。
- *
- * 当前 Token 格式为 `mock-jwt.{userId}.{role}`。此函数不执行签名验证，
- * 仅用于开发阶段区分用户；无法解析时回退到演示用户 ID。
+ * 从经过签名的 JWT 中解析当前用户身份。
  */
-internal fun resolveCurrentUserId(authorization: String?): Long {
-    val token = authorization
-        ?.trim()
-        ?.removePrefix("Bearer ")
-        ?.trim()
-        .orEmpty()
-    return token
-        .split('.')
-        .getOrNull(1)
-        ?.toLongOrNull()
-        ?: DatabaseIds.CURRENT_USER_ID
+@Service
+class CurrentUserResolver(
+    private val jwtService: JwtService
+) {
+    fun resolve(authorization: String?): JwtPrincipal = try {
+        jwtService.parseBearerToken(authorization)
+    } catch (_: Exception) {
+        throw MockApiException(
+            HttpStatus.UNAUTHORIZED,
+            40101,
+            "登录状态已失效"
+        )
+    }
+
+    fun resolveUserId(authorization: String?): Long =
+        resolve(authorization).userId
 }
