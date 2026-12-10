@@ -1,7 +1,8 @@
 # The script automatically selects an installed JDK 25.
-# It prompts for the MySQL password unless SYMCATS_DB_PASSWORD is already set.
-# Run: .\symcats-backend-starter.ps1
-# Check only: .\symcats-backend-starter.ps1 -CheckOnly
+# It prompts for the MySQL username and password unless the matching
+# SYMCATS_DB_USERNAME and SYMCATS_DB_PASSWORD environment variables are set.
+# Run: .\scripts\start-backend.ps1
+# Check only: .\scripts\start-backend.ps1 -CheckOnly
 
 param(
     [string]$JdkHome,
@@ -11,7 +12,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = "Stop"
 
-$projectRoot = $PSScriptRoot
+$projectRoot = Split-Path -Parent $PSScriptRoot
 
 function Test-Jdk25 {
     param([string]$Path)
@@ -88,7 +89,12 @@ if ($CheckOnly) {
 }
 
 if ([string]::IsNullOrWhiteSpace($env:SYMCATS_DB_USERNAME)) {
-    $env:SYMCATS_DB_USERNAME = "root"
+    do {
+        $env:SYMCATS_DB_USERNAME = (Read-Host "Enter MySQL username").Trim()
+        if ([string]::IsNullOrWhiteSpace($env:SYMCATS_DB_USERNAME)) {
+            Write-Host "MySQL username cannot be empty."
+        }
+    } while ([string]::IsNullOrWhiteSpace($env:SYMCATS_DB_USERNAME))
 }
 
 if ([string]::IsNullOrWhiteSpace($env:SYMCATS_DB_PASSWORD)) {

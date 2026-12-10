@@ -29,7 +29,7 @@ class WebConfig(
     }
 
     /**
-     * 将本地上传目录映射到 `/uploads/**` 访问路径。
+     * 将本地上传目录映射到 `/uploads` 访问路径。
      */
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
         val location = Path.of(uploadDir)

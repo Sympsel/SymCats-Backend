@@ -1,6 +1,7 @@
 HELP.md
 .gradle
 build/
+local.properties
 !gradle/wrapper/gradle-wrapper.jar
 !**/src/main/**/build/
 !**/src/test/**/build/
@@ -40,4 +41,11 @@ out/
 .kotlin
 uploads/
 
-symcats-backend-starter-dev.ps1
+### Local submission artifacts ###
+*.zip
+*.log
+.env
+.env.*
+!.env.example
+.DS_Store
+Thumbs.db
