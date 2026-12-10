@@ -24,16 +24,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * 宠物相关控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 宠物公开查询与管理员维护接口。
  */
 @RestController
 @RequestMapping("/api/v1")
 class PetController(
     private val petService: PetService
 ) {
+    /**
+     * 分页查询公开宠物，仅暴露待领养和已领养状态。
+     */
     @GetMapping("/pets")
     fun listPublicPets(
         @RequestParam(required = false) keyword: String?,
@@ -60,10 +60,16 @@ class PetController(
             )
         )
 
+    /**
+     * 获取公开宠物详情。
+     */
     @GetMapping("/pets/{petId}")
     fun getPublicPet(@PathVariable petId: String): ApiResponse<Pet> =
         ApiResponse.success(petService.getPublicPet(petId))
 
+    /**
+     * 管理员分页查询全部状态宠物。
+     */
     @GetMapping("/admin/pets")
     fun listAdminPets(
         @RequestParam(required = false) keyword: String?,
@@ -90,10 +96,16 @@ class PetController(
             )
         )
 
+    /**
+     * 管理员获取任意状态宠物详情。
+     */
     @GetMapping("/admin/pets/{petId}")
     fun getAdminPet(@PathVariable petId: String): ApiResponse<Pet> =
         ApiResponse.success(petService.getAdminPet(petId))
 
+    /**
+     * 创建宠物及其图片记录。
+     */
     @PostMapping("/admin/pets")
     fun createPet(
         @RequestBody request: CreatePetRequest
@@ -102,6 +114,9 @@ class PetController(
             .status(HttpStatus.CREATED)
             .body(ApiResponse.success(petService.createPet(request), "宠物创建成功"))
 
+    /**
+     * 更新宠物基础资料和图片集合。
+     */
     @PutMapping("/admin/pets/{petId}")
     fun updatePet(
         @PathVariable petId: String,
@@ -109,6 +124,9 @@ class PetController(
     ): ApiResponse<Pet> =
         ApiResponse.success(petService.updatePet(petId, request))
 
+    /**
+     * 按业务状态机切换宠物发布状态。
+     */
     @PatchMapping("/admin/pets/{petId}")
     fun updatePetStatus(
         @PathVariable petId: String,
@@ -116,6 +134,9 @@ class PetController(
     ): ApiResponse<Pet> =
         ApiResponse.success(petService.updatePetStatus(petId, request))
 
+    /**
+     * 删除没有生效领养申请的宠物。
+     */
     @DeleteMapping("/admin/pets/{petId}")
     fun deletePet(@PathVariable petId: String): ResponseEntity<Void> {
         petService.deletePet(petId)

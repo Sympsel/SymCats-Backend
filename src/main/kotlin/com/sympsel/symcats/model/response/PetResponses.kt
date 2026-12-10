@@ -4,12 +4,18 @@ import com.sympsel.symcats.model.enums.Gender
 import com.sympsel.symcats.model.enums.PetHealthStatus
 import com.sympsel.symcats.model.enums.PetStatus
 
+/**
+ * 宠物在关联对象中使用的简要信息。
+ */
 data class PetBrief(
     val id: String,
     val name: String,
     val coverUrl: String? = null
 )
 
+/**
+ * 公开和管理端共用的宠物详情响应。
+ */
 data class Pet(
     val id: String,
     val name: String,

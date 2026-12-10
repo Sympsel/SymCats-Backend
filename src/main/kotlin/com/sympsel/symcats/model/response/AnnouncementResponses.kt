@@ -3,7 +3,7 @@ package com.sympsel.symcats.model.response
 import com.sympsel.symcats.model.enums.AnnouncementStatus
 
 /**
- * 公告
+ * 公告详情响应。
  */
 data class Announcement(
     val id: String,

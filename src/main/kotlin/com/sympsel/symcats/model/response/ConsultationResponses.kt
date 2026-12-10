@@ -5,7 +5,7 @@ import com.sympsel.symcats.model.enums.ConsultationStatus
 import com.sympsel.symcats.model.enums.ConsultationVisibility
 
 /**
- * 咨询回复
+ * 咨询回复详情及发送者摘要。
  */
 data class ConsultationReply(
     val id: String,
@@ -15,7 +15,7 @@ data class ConsultationReply(
 )
 
 /**
- * 咨询
+ * 咨询主题、可见性、状态和回复列表。
  */
 data class Consultation(
     val id: String,

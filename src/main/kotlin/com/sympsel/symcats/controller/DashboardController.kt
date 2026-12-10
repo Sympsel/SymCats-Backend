@@ -8,16 +8,16 @@ import org.springframework.web.bind.annotation.RequestMapping
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * 管理员仪表板控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 管理员仪表盘汇总接口。
  */
 @RestController
 @RequestMapping("/api/v1/admin/dashboard")
 class DashboardController(
     private val dashboardService: DashboardService
 ) {
+    /**
+     * 返回宠物、申请、咨询和用户运营统计。
+     */
     @GetMapping("/summary")
     fun getSummary(): ApiResponse<DashboardSummary> =
         ApiResponse.success(dashboardService.getSummary())

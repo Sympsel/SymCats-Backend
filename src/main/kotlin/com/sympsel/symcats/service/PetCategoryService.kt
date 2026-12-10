@@ -1,101 +1,148 @@
 package com.sympsel.symcats.service
 
-import com.sympsel.symcats.common.api.ApiTime
+import com.baomidou.mybatisplus.core.toolkit.Wrappers
 import com.sympsel.symcats.common.exception.MockApiException
-import com.sympsel.symcats.mapper.MockDataMapper
+import com.sympsel.symcats.mapper.PetCategoryMapper
+import com.sympsel.symcats.mapper.PetMapper
+import com.sympsel.symcats.model.entity.PetCategoryEntity
+import com.sympsel.symcats.model.entity.PetEntity
 import com.sympsel.symcats.model.request.PetCategoryRequest
 import com.sympsel.symcats.model.response.PetCategory
 import org.springframework.http.HttpStatus
 import org.springframework.stereotype.Service
+import java.time.LocalDateTime
 
+/**
+ * 宠物分类服务，提供公开分类查询和管理员分类维护。
+ */
 @Service
 class PetCategoryService(
-    private val mapper: MockDataMapper
+    private val categoryMapper: PetCategoryMapper,
+    private val petMapper: PetMapper
 ) {
+    /**
+     * 按排序值升序返回所有启用分类，并附带各分类下的宠物数量。
+     */
     fun listEnabledCategories(): List<PetCategory> =
-        mapper.categories.values
-            .filter { it.enabled }
-            .sortedWith(compareBy<PetCategory> { it.sortOrder }.thenByDescending { it.createdAt })
-            .map(mapper::categoryView)
+        categoryMapper.selectList(
+            Wrappers.lambdaQuery<PetCategoryEntity>()
+                .eq(PetCategoryEntity::enabled, true)
+                .orderByAsc(PetCategoryEntity::sortOrder)
+                .orderByDesc(PetCategoryEntity::createdAt)
+        ).map(::toResponse)
 
-    fun getEnabledCategory(categoryId: String): PetCategory =
-        mapper.categories[categoryId]
-            ?.takeIf { it.enabled }
-            ?.let(mapper::categoryView)
+    /**
+     * 获取启用分类详情，停用分类按不存在处理。
+     */
+    fun getEnabledCategory(categoryId: String): PetCategory {
+        val id = categoryId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        val category = categoryMapper.selectOne(
+            Wrappers.lambdaQuery<PetCategoryEntity>()
+                .eq(PetCategoryEntity::id, id)
+                .eq(PetCategoryEntity::enabled, true)
+        ) ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        return toResponse(category)
+    }
 
+    /**
+     * 返回所有分类，包括已停用分类，供管理端维护使用。
+     */
     fun listAllCategories(): List<PetCategory> =
-        mapper.categories.values
-            .sortedWith(compareBy<PetCategory> { it.sortOrder }.thenByDescending { it.createdAt })
-            .map(mapper::categoryView)
+        categoryMapper.selectList(
+            Wrappers.lambdaQuery<PetCategoryEntity>()
+                .orderByAsc(PetCategoryEntity::sortOrder)
+                .orderByDesc(PetCategoryEntity::createdAt)
+        ).map(::toResponse)
 
-    fun getAnyCategory(categoryId: String): PetCategory =
-        mapper.categories[categoryId]
-            ?.let(mapper::categoryView)
+    /**
+     * 获取任意状态的分类详情，供管理端编辑流程使用。
+     */
+    fun getAnyCategory(categoryId: String): PetCategory {
+        val id = categoryId.toLongOrNull()
             ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        val category = categoryMapper.selectById(id)
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        return toResponse(category)
+    }
 
+    /**
+     * 创建分类，并校验名称唯一、长度和排序值。
+     */
     fun createCategory(request: PetCategoryRequest): PetCategory {
         validateCategory(request)
-
-        synchronized(mapper) {
-            ensureNameUnique(request.name)
-            val now = ApiTime.now()
-            val category = PetCategory(
-                id = mapper.nextId(),
-                name = request.name.trim(),
-                description = request.description,
-                iconUrl = request.iconUrl,
-                sortOrder = request.sortOrder,
-                enabled = request.enabled,
-                petCount = 0,
-                createdAt = now,
-                updatedAt = now
-            )
-            mapper.categories[category.id] = category
-            return category
-        }
+        ensureNameUnique(request.name)
+        val now = LocalDateTime.now()
+        val entity = PetCategoryEntity(
+            name = request.name.trim(),
+            description = request.description,
+            iconUrl = request.iconUrl,
+            sortOrder = request.sortOrder,
+            enabled = request.enabled,
+            createdAt = now,
+            updatedAt = now
+        )
+        categoryMapper.insert(entity)
+        return toResponse(
+            categoryMapper.selectById(entity.id)
+                ?: throw IllegalStateException("分类创建后无法读取")
+        )
     }
 
+    /**
+     * 更新分类资料，同时排除当前分类自身进行名称唯一性校验。
+     */
     fun updateCategory(categoryId: String, request: PetCategoryRequest): PetCategory {
         validateCategory(request)
+        val id = categoryId.toLongOrNull()
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        val current = categoryMapper.selectById(id)
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        ensureNameUnique(request.name, id)
 
-        synchronized(mapper) {
-            val current = mapper.categories[categoryId]
-                ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
-            ensureNameUnique(request.name, categoryId)
-            val updated = current.copy(
-                name = request.name.trim(),
-                description = request.description,
-                iconUrl = request.iconUrl,
-                sortOrder = request.sortOrder,
-                enabled = request.enabled,
-                updatedAt = ApiTime.now()
-            )
-            mapper.categories[categoryId] = updated
-            mapper.pets.replaceAll { _, pet ->
-                if (pet.category.id == categoryId) {
-                    pet.copy(category = pet.category.copy(name = updated.name))
-                } else {
-                    pet
-                }
-            }
-            return mapper.categoryView(updated)
-        }
+        current.name = request.name.trim()
+        current.description = request.description
+        current.iconUrl = request.iconUrl
+        current.sortOrder = request.sortOrder
+        current.enabled = request.enabled
+        current.updatedAt = LocalDateTime.now()
+        categoryMapper.updateById(current)
+        return toResponse(
+            categoryMapper.selectById(id)
+                ?: throw IllegalStateException("分类更新后无法读取")
+        )
     }
 
+    /**
+     * 删除没有关联宠物的分类。
+     *
+     * @throws MockApiException 分类仍被宠物引用时返回冲突。
+     */
     fun deleteCategory(categoryId: String) {
-        synchronized(mapper) {
-            mapper.categories[categoryId]
-                ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
-            if (mapper.pets.values.any { it.category.id == categoryId }) {
-                throw MockApiException(
-                    HttpStatus.CONFLICT,
-                    40901,
-                    "该分类仍有关联宠物，请先迁移或删除关联宠物"
-                )
-            }
-            mapper.categories.remove(categoryId)
+        val id = categoryId.toLongOrNull()
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        categoryMapper.selectById(id)
+            ?: throw MockApiException(HttpStatus.NOT_FOUND, 40401, "分类不存在")
+        val petCount = petMapper.selectCount(
+            Wrappers.lambdaQuery<PetEntity>()
+                .eq(PetEntity::categoryId, id)
+        )
+        if (petCount > 0) {
+            throw MockApiException(
+                HttpStatus.CONFLICT,
+                40901,
+                "该分类仍有关联宠物，请先迁移或删除关联宠物"
+            )
         }
+        categoryMapper.deleteById(id)
+    }
+
+    private fun toResponse(category: PetCategoryEntity): PetCategory {
+        val petCount = petMapper.selectCount(
+            Wrappers.lambdaQuery<PetEntity>()
+                .eq(PetEntity::categoryId, category.id)
+        )
+        return category.toPetCategory(petCount.toInt())
     }
 
     private fun validateCategory(request: PetCategoryRequest) {
@@ -110,11 +157,11 @@ class PetCategoryService(
         }
     }
 
-    private fun ensureNameUnique(name: String, excludeId: String? = null) {
-        if (mapper.categories.values.any {
-                it.id != excludeId && it.name.equals(name.trim(), ignoreCase = true)
-            }
-        ) {
+    private fun ensureNameUnique(name: String, excludeId: Long? = null) {
+        val query = Wrappers.lambdaQuery<PetCategoryEntity>()
+            .eq(PetCategoryEntity::name, name.trim())
+        excludeId?.let { query.ne(PetCategoryEntity::id, it) }
+        if (categoryMapper.selectCount(query) > 0) {
             throw MockApiException(HttpStatus.CONFLICT, 40901, "分类名称已存在")
         }
     }

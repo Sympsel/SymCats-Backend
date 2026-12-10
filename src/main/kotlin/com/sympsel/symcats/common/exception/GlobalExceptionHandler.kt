@@ -15,18 +15,24 @@ import org.springframework.web.multipart.MaxUploadSizeExceededException
 import org.springframework.web.servlet.resource.NoResourceFoundException
 
 /**
- * 全局异常处理
+ * 将控制器和服务异常统一转换为 [ApiResponse]。
  */
 @RestControllerAdvice
 class GlobalExceptionHandler {
     private val logger = LoggerFactory.getLogger(javaClass)
 
+    /**
+     * 保留业务异常携带的 HTTP 状态和业务错误码。
+     */
     @ExceptionHandler(MockApiException::class)
     fun handleBusinessException(exception: MockApiException): ResponseEntity<ApiResponse<Any?>> =
         ResponseEntity
             .status(exception.status)
             .body(ApiResponse.error(exception.code, exception.message))
 
+    /**
+     * 将请求解析、类型转换和参数校验错误统一映射为 400。
+     */
     @ExceptionHandler(
         MethodArgumentTypeMismatchException::class,
         HttpMessageNotReadableException::class,
@@ -38,12 +44,18 @@ class GlobalExceptionHandler {
             .badRequest()
             .body(ApiResponse.error(40001, exception.message ?: "请求参数不正确"))
 
+    /**
+     * 处理不存在的静态资源或路由。
+     */
     @ExceptionHandler(NoResourceFoundException::class)
     fun handleNotFound(exception: NoResourceFoundException): ResponseEntity<ApiResponse<Any?>> =
         ResponseEntity
             .status(HttpStatus.NOT_FOUND)
             .body(ApiResponse.error(40401, "资源不存在"))
 
+    /**
+     * 处理不支持的 HTTP 方法。
+     */
     @ExceptionHandler(HttpRequestMethodNotSupportedException::class)
     fun handleMethodNotAllowed(
         exception: HttpRequestMethodNotSupportedException
@@ -52,12 +64,18 @@ class GlobalExceptionHandler {
             .status(HttpStatus.METHOD_NOT_ALLOWED)
             .body(ApiResponse.error(40001, exception.message ?: "请求方法不受支持"))
 
+    /**
+     * 将上传大小超限映射为 `413 Payload Too Large`。
+     */
     @ExceptionHandler(MaxUploadSizeExceededException::class)
     fun handleFileTooLarge(exception: MaxUploadSizeExceededException): ResponseEntity<ApiResponse<Any?>> =
         ResponseEntity
             .status(HttpStatus.valueOf(413))
             .body(ApiResponse.error(41301, "上传文件不能超过 5 MB"))
 
+    /**
+     * 处理不支持的请求媒体类型。
+     */
     @ExceptionHandler(HttpMediaTypeNotSupportedException::class)
     fun handleUnsupportedMediaType(
         exception: HttpMediaTypeNotSupportedException
@@ -66,6 +84,9 @@ class GlobalExceptionHandler {
             .status(HttpStatus.UNSUPPORTED_MEDIA_TYPE)
             .body(ApiResponse.error(41501, "文件或请求内容类型不受支持"))
 
+    /**
+     * 记录未预期异常，并向客户端隐藏内部异常堆栈和技术细节。
+     */
     @ExceptionHandler(Exception::class)
     fun handleUnexpectedException(exception: Exception): ResponseEntity<ApiResponse<Any?>> {
         logger.error("Mock API request failed", exception)

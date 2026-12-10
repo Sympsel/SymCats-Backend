@@ -39,3 +39,5 @@ out/
 ### Kotlin ###
 .kotlin
 uploads/
+
+symcats-backend-starter-dev.ps1

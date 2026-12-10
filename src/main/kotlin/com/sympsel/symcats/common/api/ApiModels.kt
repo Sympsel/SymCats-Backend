@@ -8,22 +8,33 @@ import java.time.format.DateTimeFormatter
 import java.util.concurrent.ThreadLocalRandom
 
 /**
- * API响应结果
+ * 统一 API 响应信封。
+ *
+ * `code == 0` 表示业务成功；HTTP 状态码仍由控制器和异常处理器决定。
  */
 data class ApiResponse<T>(
-    val code: Int, // 状态码
-    val message: String, // 提示信息
-    val data: T?, // 数据
-    val timestamp: String, // 时间戳
-    val traceId: String // 跟踪ID
+    val code: Int,
+    val message: String,
+    val data: T?,
+    val timestamp: String,
+    val traceId: String
 ) {
     companion object {
+        /**
+         * 创建携带业务数据的成功响应。
+         */
         fun <T> success(data: T, message: String = "success"): ApiResponse<T> =
             create(0, message, data)
 
+        /**
+         * 创建只包含提示信息的成功响应。
+         */
         fun message(message: String): ApiResponse<Any?> =
             create(0, message, null)
 
+        /**
+         * 创建无业务数据的失败响应。
+         */
         fun error(code: Int, message: String): ApiResponse<Any?> =
             create(code, message, null)
 
@@ -39,37 +50,39 @@ data class ApiResponse<T>(
 }
 
 /**
- * 分页响应结果
+ * 通用分页结果。
  */
 data class PageResponse<T>(
-    val records: List<T>, // 数据列表
-    val page: Int, // 当前页码
-    val size: Int, // 每页大小
-    val total: Long, // 总记录数
-    val pages: Int // 总页数
+    val records: List<T>,
+    val page: Int,
+    val size: Int,
+    val total: Long,
+    val pages: Int
 )
 
 /**
- * API时间工具
+ * 对外时间格式和请求追踪 ID 工具。
  */
 object ApiTime {
     private val formatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
     private val zone = ZoneId.of("Asia/Shanghai")
 
     /**
-     * 获取当前时间
+     * 返回上海时区下的 `yyyy-MM-dd HH:mm:ss` 时间。
      */
     fun now(): String = ZonedDateTime.now(zone).format(formatter)
 
     /**
-     * 生成跟踪ID
+     * 生成 12 位十六进制请求追踪 ID。
      */
     fun traceId(): String =
         ThreadLocalRandom.current().nextLong(0x100000000000L).toString(16).padStart(12, '0')
 }
 
 /**
- * 列表转分页，构建{@PageResponse}
+ * 在内存列表中按页码和页大小切片，构建统一分页响应。
+ *
+ * @throws MockApiException 页码小于 1 或页大小不在 1-100 时抛出。
  */
 fun <T> List<T>.toPage(page: Int, size: Int): PageResponse<T> {
     if (page < 1) {

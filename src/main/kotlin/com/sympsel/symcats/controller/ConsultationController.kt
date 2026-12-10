@@ -23,16 +23,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * 咨询控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 公开问答、当前用户咨询和管理员回复接口。
  */
 @RestController
 @RequestMapping("/api/v1")
 class ConsultationController(
     private val consultationService: ConsultationService
 ) {
+    /**
+     * 分页查询已回复的公开咨询。
+     */
     @GetMapping("/consultations")
     fun listPublicConsultations(
         @RequestParam(required = false) category: ConsultationCategory?,
@@ -53,6 +53,9 @@ class ConsultationController(
             )
         )
 
+    /**
+     * 为当前用户创建一条待处理咨询。
+     */
     @PostMapping("/consultations")
     fun createConsultation(
         @RequestBody request: CreateConsultationRequest
@@ -61,6 +64,9 @@ class ConsultationController(
             .status(HttpStatus.CREATED)
             .body(ApiResponse.success(consultationService.createConsultation(request), "咨询提交成功"))
 
+    /**
+     * 分页查询当前用户自己的咨询。
+     */
     @GetMapping("/users/me/consultations")
     fun listMyConsultations(
         @RequestParam(required = false) status: ConsultationStatus?,
@@ -73,12 +79,18 @@ class ConsultationController(
             consultationService.listMyConsultations(status, page, size, sortBy, sortOrder)
         )
 
+    /**
+     * 获取咨询详情及完整回复。
+     */
     @GetMapping("/consultations/{consultationId}")
     fun getConsultation(
         @PathVariable consultationId: String
     ): ApiResponse<Consultation> =
         ApiResponse.success(consultationService.getConsultation(consultationId))
 
+    /**
+     * 用户对自己的咨询追加回复，并将状态恢复为待处理。
+     */
     @PostMapping("/consultations/{consultationId}/replies")
     fun addUserReply(
         @PathVariable consultationId: String,
@@ -93,6 +105,9 @@ class ConsultationController(
                 )
             )
 
+    /**
+     * 管理员分页查询全部咨询。
+     */
     @GetMapping("/admin/consultations")
     fun listAllConsultations(
         @RequestParam(required = false) status: ConsultationStatus?,
@@ -117,6 +132,9 @@ class ConsultationController(
             )
         )
 
+    /**
+     * 管理员回复咨询，并将状态更新为已回复。
+     */
     @PostMapping("/admin/consultations/{consultationId}/replies")
     fun addAdminReply(
         @PathVariable consultationId: String,
@@ -131,6 +149,9 @@ class ConsultationController(
                 )
             )
 
+    /**
+     * 管理员修改咨询状态，例如关闭已解决的问题。
+     */
     @PatchMapping("/admin/consultations/{consultationId}")
     fun updateConsultationStatus(
         @PathVariable consultationId: String,

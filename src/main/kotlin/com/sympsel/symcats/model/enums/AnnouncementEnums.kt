@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.enums
 
 /**
- * 公告状态
+ * 公告发布生命周期状态。
  */
 enum class AnnouncementStatus {
     DRAFT, // 草稿

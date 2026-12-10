@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.response
 
 /**
- * 仪表板概览
+ * 管理端仪表盘核心运营指标。
  */
 data class DashboardSummary(
     val availablePetCount: Long,

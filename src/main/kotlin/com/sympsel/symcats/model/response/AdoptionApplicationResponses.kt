@@ -4,7 +4,7 @@ import com.sympsel.symcats.model.enums.AdoptionApplicationStatus
 import com.sympsel.symcats.model.enums.HousingType
 
 /**
- * 领养申请
+ * 领养申请详情及其关联的宠物、申请人和审核人摘要。
  */
 data class AdoptionApplication(
     val id: String,

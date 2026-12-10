@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.response
 
 /**
- * 文件上传响应
+ * 上传成功后的文件标识、访问 URL 和元数据。
  */
 data class UploadedFile(
     val fileId: String,

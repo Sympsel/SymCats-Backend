@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.enums
 
 /**
- * 房屋类型
+ * 领养人当前住房所有权类型。
  */
 enum class HousingType {
     OWNED, // 拥有
@@ -10,7 +10,7 @@ enum class HousingType {
 }
 
 /**
- * 收养申请状态
+ * 领养申请生命周期状态。
  */
 enum class AdoptionApplicationStatus {
     PENDING, // 待处理

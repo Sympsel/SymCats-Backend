@@ -12,16 +12,16 @@ import org.springframework.web.bind.annotation.RestController
 import org.springframework.web.multipart.MultipartFile
 
 /**
- * 文件上传控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 图片上传接口。
  */
 @RestController
 @RequestMapping("/api/v1/files")
 class FileController(
     private val fileService: FileService
 ) {
+    /**
+     * 上传头像、宠物、公告或咨询图片，成功时返回 `201 Created`。
+     */
     @PostMapping("/images")
     fun uploadImage(
         @RequestParam("file") file: MultipartFile,

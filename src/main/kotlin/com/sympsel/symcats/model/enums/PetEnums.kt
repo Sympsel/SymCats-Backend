@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.enums
 
 /**
- * 宠物健康状态
+ * 宠物当前健康观察级别。
  */
 enum class PetHealthStatus {
     HEALTHY,
@@ -10,7 +10,7 @@ enum class PetHealthStatus {
 }
 
 /**
- * 宠物状态
+ * 宠物从草稿到待领养、已领养或下线的发布状态。
  */
 enum class PetStatus {
     DRAFT, // 草稿

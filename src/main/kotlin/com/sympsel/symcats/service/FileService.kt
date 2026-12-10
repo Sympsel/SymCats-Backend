@@ -1,7 +1,8 @@
 package com.sympsel.symcats.service
 
 import com.sympsel.symcats.common.exception.MockApiException
-import com.sympsel.symcats.mapper.MockDataMapper
+import com.sympsel.symcats.mapper.FileRecordMapper
+import com.sympsel.symcats.model.entity.FileRecordEntity
 import com.sympsel.symcats.model.response.UploadedFile
 import org.springframework.beans.factory.annotation.Value
 import org.springframework.http.HttpStatus
@@ -10,15 +11,27 @@ import org.springframework.web.multipart.MultipartFile
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.StandardCopyOption
+import java.time.LocalDateTime
 import java.time.ZonedDateTime
 import java.util.UUID
 
+/**
+ * 文件存储服务，负责图片校验、磁盘落盘和文件记录持久化。
+ */
 @Service
 class FileService(
-    private val mapper: MockDataMapper,
-    @Value("\${symcats.mock.upload-dir:uploads}")
+    private val fileRecordMapper: FileRecordMapper,
+    @Value($$"${symcats.mock.upload-dir:uploads}")
     private val uploadDir: String
 ) {
+    /**
+     * 校验并保存 JPG、PNG 或 WEBP 图片。
+     *
+     * 校验同时覆盖扩展名、声明的内容类型、文件头 Magic Number 和 5 MB 大小限制；
+     * 文件按年月目录保存，并将访问 URL 与元数据写入数据库。
+     *
+     * @throws MockApiException 文件为空、格式不匹配、用途非法或超过大小限制时抛出。
+     */
     fun uploadImage(file: MultipartFile, purpose: String): UploadedFile {
         if (file.isEmpty) {
             throw MockApiException(HttpStatus.BAD_REQUEST, 40001, "上传文件不能为空")
@@ -63,12 +76,29 @@ class FileService(
         }
         Files.copy(file.inputStream, target, StandardCopyOption.REPLACE_EXISTING)
 
+        val size = bytes.size.toLong()
+        val url = "/uploads/$year/$month/$storedName"
+        val nowTime = LocalDateTime.now()
+        val record = FileRecordEntity(
+            uploaderId = DatabaseIds.CURRENT_USER_ID,
+            originalName = originalName,
+            storedName = storedName,
+            url = url,
+            storagePath = target.toString(),
+            contentType = contentType,
+            sizeBytes = size,
+            purpose = purpose.uppercase(),
+            createdAt = nowTime,
+            updatedAt = nowTime
+        )
+        fileRecordMapper.insert(record)
+
         return UploadedFile(
-            fileId = mapper.nextId(),
-            url = "/uploads/$year/$month/$storedName",
+            fileId = record.id.toString(),
+            url = url,
             originalName = originalName,
             contentType = contentType,
-            size = bytes.size.toLong()
+            size = size
         )
     }
 

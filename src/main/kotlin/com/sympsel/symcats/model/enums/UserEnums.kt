@@ -1,5 +1,8 @@
 package com.sympsel.symcats.model.enums
 
+/**
+ * 用户性别展示分类。
+ */
 enum class Gender {
     MALE,
     FEMALE,
@@ -7,7 +10,7 @@ enum class Gender {
 }
 
 /**
- * 用户权限
+ * 系统访问角色。
  */
 enum class UserRole {
     USER,
@@ -15,7 +18,7 @@ enum class UserRole {
 }
 
 /**
- * 用户状态
+ * 账号是否允许登录和使用。
  */
 enum class UserStatus {
     ACTIVE, // 正常

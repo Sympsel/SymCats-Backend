@@ -22,16 +22,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * 公告管理控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 公告公开查询与管理员维护接口。
  */
 @RestController
 @RequestMapping("/api/v1")
 class AnnouncementController(
     private val announcementService: AnnouncementService
 ) {
+    /**
+     * 分页查询已发布公告，置顶内容优先。
+     */
     @GetMapping("/announcements")
     fun listPublishedAnnouncements(
         @RequestParam(required = false) keyword: String?,
@@ -44,12 +44,18 @@ class AnnouncementController(
             announcementService.listPublishedAnnouncements(keyword, page, size, sortBy, sortOrder)
         )
 
+    /**
+     * 获取已发布公告详情。
+     */
     @GetMapping("/announcements/{announcementId}")
     fun getPublishedAnnouncement(
         @PathVariable announcementId: String
     ): ApiResponse<Announcement> =
         ApiResponse.success(announcementService.getPublishedAnnouncement(announcementId))
 
+    /**
+     * 管理员分页查询全部公告。
+     */
     @GetMapping("/admin/announcements")
     fun listAllAnnouncements(
         @RequestParam(required = false) keyword: String?,
@@ -63,12 +69,18 @@ class AnnouncementController(
             announcementService.listAllAnnouncements(keyword, status, page, size, sortBy, sortOrder)
         )
 
+    /**
+     * 管理员获取任意状态公告详情。
+     */
     @GetMapping("/admin/announcements/{announcementId}")
     fun getAnyAnnouncement(
         @PathVariable announcementId: String
     ): ApiResponse<Announcement> =
         ApiResponse.success(announcementService.getAnyAnnouncement(announcementId))
 
+    /**
+     * 创建草稿或已发布公告。
+     */
     @PostMapping("/admin/announcements")
     fun createAnnouncement(
         @RequestBody request: CreateAnnouncementRequest
@@ -82,6 +94,9 @@ class AnnouncementController(
                 )
             )
 
+    /**
+     * 更新公告内容、封面和置顶状态。
+     */
     @PutMapping("/admin/announcements/{announcementId}")
     fun updateAnnouncement(
         @PathVariable announcementId: String,
@@ -89,6 +104,9 @@ class AnnouncementController(
     ): ApiResponse<Announcement> =
         ApiResponse.success(announcementService.updateAnnouncement(announcementId, request))
 
+    /**
+     * 发布、下线或重新切换公告状态。
+     */
     @PatchMapping("/admin/announcements/{announcementId}")
     fun updateAnnouncementStatus(
         @PathVariable announcementId: String,
@@ -98,6 +116,9 @@ class AnnouncementController(
             announcementService.updateAnnouncementStatus(announcementId, request)
         )
 
+    /**
+     * 删除指定公告。
+     */
     @DeleteMapping("/admin/announcements/{announcementId}")
     fun deleteAnnouncement(
         @PathVariable announcementId: String

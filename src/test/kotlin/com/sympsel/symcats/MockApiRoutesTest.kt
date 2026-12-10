@@ -7,6 +7,7 @@ import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc
 import org.springframework.http.MediaType
 import org.springframework.mock.web.MockMultipartFile
+import org.springframework.test.context.ActiveProfiles
 import org.springframework.test.web.servlet.MockMvc
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get
@@ -19,6 +20,7 @@ import org.springframework.test.web.servlet.result.MockMvcResultMatchers.status
 
 @SpringBootTest(properties = ["symcats.mock.upload-dir=build/test-uploads"])
 @AutoConfigureMockMvc
+@ActiveProfiles("test")
 class MockApiRoutesTest @Autowired constructor(
     private val mockMvc: MockMvc
 ) {
@@ -72,6 +74,29 @@ class MockApiRoutesTest @Autowired constructor(
         mockMvc.perform(get("/api/v1/users/me"))
             .andExpect(status().isOk)
             .andExpect(jsonPath("$.data.username").value("petlover"))
+
+        val secondUserLogin = mockMvc.perform(
+            post("/api/v1/auth/login")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("""{"account":"lindaxiao","password":"Pet@123456"}""")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.user.username").value("lindaxiao"))
+            .andReturn()
+            .response
+            .contentAsString
+        val secondUserToken = JsonPath.read<String>(
+            secondUserLogin,
+            "$.data.accessToken"
+        )
+
+        mockMvc.perform(
+            get("/api/v1/users/me")
+                .header("Authorization", "Bearer $secondUserToken")
+        )
+            .andExpect(status().isOk)
+            .andExpect(jsonPath("$.data.username").value("lindaxiao"))
+            .andExpect(jsonPath("$.data.nickname").value("林晓"))
 
         mockMvc.perform(get("/api/v1/users/me/overview"))
             .andExpect(status().isOk)

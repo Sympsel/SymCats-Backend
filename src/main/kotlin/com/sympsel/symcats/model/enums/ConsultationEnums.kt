@@ -1,7 +1,7 @@
 package com.sympsel.symcats.model.enums
 
 /**
- * 咨询类别
+ * 咨询内容所属主题。
  */
 enum class ConsultationCategory {
     ADOPTION, // 收养
@@ -11,7 +11,7 @@ enum class ConsultationCategory {
 }
 
 /**
- * 咨询可见性
+ * 咨询可被公开检索还是仅本人和管理员查看。
  */
 enum class ConsultationVisibility {
     PUBLIC,
@@ -19,7 +19,7 @@ enum class ConsultationVisibility {
 }
 
 /**
- * 咨询状态
+ * 咨询处理生命周期状态。
  */
 enum class ConsultationStatus {
     PENDING,

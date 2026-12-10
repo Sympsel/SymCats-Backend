@@ -20,16 +20,16 @@ import org.springframework.web.bind.annotation.RequestParam
 import org.springframework.web.bind.annotation.RestController
 
 /**
- * 领养申请控制器
- *
- * @author Sympsel
- * @since 2026-12-08
+ * 用户领养申请与管理员审核接口。
  */
 @RestController
 @RequestMapping("/api/v1")
 class AdoptionApplicationController(
     private val adoptionApplicationService: AdoptionApplicationService
 ) {
+    /**
+     * 为当前用户提交一条待审核领养申请。
+     */
     @PostMapping("/adoption-applications")
     fun createApplication(
         @RequestBody request: CreateAdoptionApplicationRequest
@@ -43,6 +43,9 @@ class AdoptionApplicationController(
                 )
             )
 
+    /**
+     * 分页查询当前用户提交的领养申请。
+     */
     @GetMapping("/users/me/adoption-applications")
     fun listMyApplications(
         @RequestParam(required = false) status: AdoptionApplicationStatus?,
@@ -55,12 +58,18 @@ class AdoptionApplicationController(
             adoptionApplicationService.listMyApplications(status, page, size, sortBy, sortOrder)
         )
 
+    /**
+     * 获取指定领养申请详情。
+     */
     @GetMapping("/adoption-applications/{applicationId}")
     fun getApplication(
         @PathVariable applicationId: String
     ): ApiResponse<AdoptionApplication> =
         ApiResponse.success(adoptionApplicationService.getApplication(applicationId))
 
+    /**
+     * 取消当前用户自己的待审核申请。
+     */
     @DeleteMapping("/adoption-applications/{applicationId}")
     fun cancelApplication(
         @PathVariable applicationId: String
@@ -69,6 +78,9 @@ class AdoptionApplicationController(
         return ResponseEntity.noContent().build()
     }
 
+    /**
+     * 管理员分页查询全部申请，支持多条件筛选。
+     */
     @GetMapping("/admin/adoption-applications")
     fun listAllApplications(
         @RequestParam(required = false) status: AdoptionApplicationStatus?,
@@ -95,6 +107,9 @@ class AdoptionApplicationController(
             )
         )
 
+    /**
+     * 审核申请；通过后会同步更新宠物及竞争申请状态。
+     */
     @PatchMapping("/admin/adoption-applications/{applicationId}")
     fun reviewApplication(
         @PathVariable applicationId: String,
