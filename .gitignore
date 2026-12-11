@@ -49,3 +49,4 @@ uploads/
 !.env.example
 .DS_Store
 Thumbs.db
+scripts/export-source.ps1

@@ -536,36 +536,6 @@ symcats/
 
 `docs/` 仅保存开发资料，不进入纯代码提交压缩包。
 
-## 导出提交包
-
-```powershell
-.\scripts\export-source.ps1 `
-  -OutputPath "..\组号-学号-姓名-App名称-code.zip"
-```
-
-覆盖已有目标文件：
-
-```powershell
-.\scripts\export-source.ps1 `
-  -OutputPath "..\组号-学号-姓名-App名称-code.zip" `
-  -Force
-```
-
-导出包只包含：
-
-- Kotlin 源代码和测试代码。
-- Gradle 配置与 Wrapper。
-- `application.yml`、SQL 和必要资源。
-- README、许可证和脚本。
-
-导出包自动排除：
-
-- `.git`、`.gradle`、`.idea`、`.kotlin`
-- `build`、`dist`、`node_modules`
-- `uploads`、日志和本地文件
-- `local.properties`、`*.iml`
-- `docs` 目录
-
 ## 常见问题
 
 ### 无法连接 MySQL
