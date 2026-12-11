@@ -73,6 +73,9 @@ private fun String.toSqlString(): String = "'${replace("'", "''")}'"
 private fun String?.toSqlNullableString(): String =
     takeUnless { it.isNullOrBlank() }?.trim()?.toSqlString() ?: "NULL"
 
+/**
+ * Don't run this file directly. Use it the Powershell script [scripts/create-user.ps1].
+ */
 fun main() {
     try {
         val input = UserSqlInput(

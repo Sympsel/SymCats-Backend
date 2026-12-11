@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test
 import org.springframework.beans.factory.annotation.Autowired
 import org.springframework.boot.test.context.SpringBootTest
 import org.springframework.jdbc.core.JdbcTemplate
+import org.springframework.jdbc.core.queryForObject
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder
 import org.springframework.test.context.ActiveProfiles
 import org.springframework.transaction.annotation.Transactional
@@ -42,9 +43,8 @@ class PasswordInsertToolTest @Autowired constructor(
         assertFalse(result.sql.contains("Direct@123456"))
 
         jdbcTemplate.update(result.sql)
-        val storedHash = jdbcTemplate.queryForObject(
-            "SELECT password_hash FROM sys_user WHERE username = 'direct_user'",
-            String::class.java
+        val storedHash = jdbcTemplate.queryForObject<String>(
+            "SELECT password_hash FROM sys_user WHERE username = 'direct_user'"
         )
         assertTrue(BCryptPasswordEncoder().matches("Direct@123456", storedHash))
     }
