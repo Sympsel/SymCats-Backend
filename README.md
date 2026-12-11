@@ -531,6 +531,7 @@ symcats/
 | [后端 Mock API 指南](docs/backend-mock-api-guide.md) | 联调说明 |
 | [课程任务说明](docs/lesson-request.md) | 提交物和验收要求 |
 | [数据库设计](docs/schema.sql) | 数据库结构副本 |
+| [数据库 ER 图](docs/database-er-diagram.md) | 实体关系、基数与关键约束 |
 | [移动端界面设计](docs/pet-adoption-mobile-ui.png) | UI 参考图 |
 
 `docs/` 仅保存开发资料，不进入纯代码提交压缩包。
@@ -614,6 +615,7 @@ symcats/
 - 必须通过 `SYMCATS_JWT_SECRET` 配置至少 32 字节的随机签名密钥。
 - JWT 当前无主动吊销能力，退出登录由客户端删除本地 Token 完成。
 - 上传目录需要设置访问权限、容量限制和定期清理策略。
+- 缺少验证手机号及邮箱合法性的检查，比如未使用验证码或邮件确认绑定。
 - 建议在反向代理层配置 HTTPS、请求大小限制和访问日志。
 
 ## 许可证
