@@ -29,15 +29,18 @@ class WebConfig(
     }
 
     /**
-     * 将本地上传目录映射到 `/uploads` 访问路径。
+     * 静态资源处理器
+     *
+     * - 将本地上传目录映射到 `/uploads` 访问路径。
      */
     override fun addResourceHandlers(registry: ResourceHandlerRegistry) {
         val location = Path.of(uploadDir)
-            .toAbsolutePath()
-            .normalize()
-            .toUri()
+            .toAbsolutePath() // 转成绝对路径（基于当前工作目录）
+            .normalize() // 规范化路径，消除冗余的 .. 和 .
+            .toUri() // 转成 文件 URI，即添加 `file://` 前缀
             .toString()
             .let { if (it.endsWith("/")) it else "$it/" }
+        // 注册资源处理器
         registry.addResourceHandler("/uploads/**")
             .addResourceLocations(location)
     }
